@@ -31,19 +31,24 @@ test('после включения сцена засыпает за 4 с и б�
   await asleep(page);
 });
 
-test('прокрутка страницы будит сцену, и она снова засыпает', async ({ page }) => {
+test('прокрутка страницы сцену не будит: лампа и её свет едут вместе со страницей', async ({ page }) => {
   await openScene(page);
   await switchOn(page);
   await asleep(page, 4000);
-  const before = await drawn(page);
+  const lamp = () => page.evaluate(() => window.__verst!.bounds());
+  const pool = () => page.evaluate(() => document.getElementById('vs-pool')!.getBoundingClientRect().top);
+  const before = { frames: await drawn(page), lamp: await lamp(), pool: await pool(), ring: await point(page, 'ring') };
   await page.mouse.move(200, 400);
   await page.mouse.wheel(0, 200);
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(200);
-  await expect.poll(() => drawn(page)).toBeGreaterThan(before);
-  await asleep(page, 4000);
-  const after = await drawn(page);
-  await page.waitForTimeout(1500);
-  expect(await drawn(page)).toBe(after);
+  // Срок здесь и есть условие: за секунду после прокрутки сцена не нарисовала ни кадра, а лампа уже на новом месте.
+  await page.waitForTimeout(1000);
+  expect(await drawn(page), 'кадров за прокрутку и секунду после неё').toBe(before.frames);
+  expect((await lamp()).top, 'лампа сдвинулась вверх на 200 px').toBeCloseTo(before.lamp.top - 200, 0);
+  expect(await pool(), 'пятно света сдвинулось вверх на 200 px').toBeCloseTo(before.pool - 200, 0);
+  // Рука берёт лампу там, где она нарисована после прокрутки.
+  await page.mouse.move(before.ring.x, before.ring.y - 200);
+  expect(await cursor(page), 'курсор над кольцом после прокрутки').toBe('grab');
 });
 
 test.describe('меньше движения', () => {

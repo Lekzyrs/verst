@@ -102,7 +102,7 @@ test('слои света лежат под холстом и над крупн�
   expect(r!.hiddenOpacity, 'setPool(null) прячет пятно').toBe(0);
 });
 
-test('рамка сцены следует за окном и прокруткой', async ({ page }) => {
+test('рамка сцены следует за окном, а прокрутка её не трогает: слои едут вместе со страницей', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   const rect = () => page.evaluate(() => window.__verst!.layers.stageRect());
@@ -131,17 +131,28 @@ test('рамка сцены следует за окном и прокрутко
   }).toPass({ timeout: 4000 });
   const narrow = await settled(rect, 'рамка сцены в узком окне устоялась');
 
-  await page.evaluate(() => {
+  // Холст и пятно лежат на странице, а не на окне: при прокрутке их двигает браузер, скрипту делать нечего.
+  // Иначе лампа догоняет страницу с опозданием: на телефоне прокрутка идёт мимо скрипта.
+  // Спад остаётся на окне, за страницей едет только его точка света.
+  const seen = () =>
+    page.evaluate(() => {
+      const top = (id: string): number => Math.round(document.getElementById(id)!.getBoundingClientRect().top);
+      return { canvas: top('vs-canvas'), pool: top('vs-pool'), falloff: top('vs-falloff'), lightY: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vs-ly')) };
+    });
+  const before = await seen();
+  const scrolled = await page.evaluate(async () => {
     window.__layouts = 0;
     window.scrollTo(0, 200);
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return { y: window.scrollY, layouts: window.__layouts };
   });
-  await expect.poll(() => page.evaluate(() => window.__layouts), { message: 'onLayout после прокрутки' }).toBeGreaterThan(0);
-  expect(await page.evaluate(() => window.scrollY)).toBe(200);
-  await expect(async () => {
-    const r = await rect();
-    expect(r.top).toBeCloseTo(narrow.top - 200, 0);
-    expect(r.left).toBeCloseTo(narrow.left, 0);
-  }).toPass({ timeout: 4000 });
+  expect(scrolled.y).toBe(200);
+  const after = await seen();
+  expect({ canvas: after.canvas, pool: after.pool }, 'холст и пятно уехали вверх вместе со страницей').toEqual({ canvas: before.canvas - 200, pool: before.pool - 200 });
+  expect(after.falloff, 'спад остался на окне').toBe(before.falloff);
+  expect(after.lightY, 'точка света спада уехала вместе с лампой').toBeCloseTo(before.lightY - 200, 0);
+  expect(scrolled.layouts, 'прокрутка не меняет раскладку: onLayout молчит').toBe(0);
+  expect(await rect(), 'рамка сцены считается от холста и при прокрутке та же').toEqual(narrow);
 });
 
 // Tilda расставляет элементы скриптом, записью inline-стилей: метка может сдвинуться, не меняя размеров.
@@ -213,7 +224,7 @@ test('dispose убирает холст, свет, стили и слушате�
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const label = document.querySelector('.vs-label')!;
     return {
-      left: document.querySelectorAll('#vs-canvas, #vs-pool, #vs-falloff, style#vs-layers').length,
+      left: document.querySelectorAll('#vs-page, #vs-canvas, #vs-pool, #vs-falloff, style#vs-layers').length,
       lit: document.documentElement.style.getPropertyValue('--vs-lit'),
       labelZ: getComputedStyle(label).zIndex,
       layouts: window.__layouts,

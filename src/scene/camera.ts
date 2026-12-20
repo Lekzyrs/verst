@@ -12,7 +12,7 @@ const DEPTH_BEFORE = 12; // сколько сцены перед лампой и
 const DEPTH_BEHIND = 40;
 
 /**
- * Ставит камеру (w×h пикселей окна) так, чтобы шар модели занял рамку метки сцены.
+ * Ставит камеру (холст w×h пикселей, рамка метки в его координатах) так, чтобы шар модели занял рамку метки сцены.
  * Возвращает, сколько пикселей в единице сцены у лампы.
  */
 export function frameCamera(camera: THREE.PerspectiveCamera, w: number, h: number, stage: Rect, ball: { center: THREE.Vector3; radius: number }): number {

@@ -134,8 +134,10 @@ export function mountView(layers: Layers, onStop: () => void): VerstDebug | null
   const p = new THREE.Vector3();
   const sc = new THREE.Vector2();
 
-  /** Точка сцены (меняется на месте) в пикселях окна. false, если она за камерой или вплотную к ней: там проекция уходит в бесконечность. */
+  /** Точка сцены (меняется на месте) в пикселях холста. false, если она за камерой или вплотную к ней: там проекция уходит в бесконечность. */
   const toScreen = (point: THREE.Vector3, out: THREE.Vector2): boolean => toPixels(point, camera, width, height, out) > 1;
+  /** Где холст лежит в окне. Сцена считает от его угла, а указатель и тесты говорят в координатах окна: холст едет вместе со страницей. */
+  const origin = (): { left: number; top: number } => canvas.getBoundingClientRect();
 
   /** Ставит камеру так, чтобы лампа заняла рамку метки сцены. false, если рамки или холста сейчас нет. */
   const reframe = (): boolean => {
@@ -227,14 +229,20 @@ export function mountView(layers: Layers, onStop: () => void): VerstDebug | null
   cleanups.push(() => canvas.removeEventListener('webglcontextlost', lost));
 
   cleanups.push(watchPointer<Grip>(win, {
-    pick: (x, y, radius) => (inView ? lamp.pick(x, y, radius, camera) : null),
+    pick(x, y, radius) {
+      if (!inView) return null;
+      const at = origin();
+      return lamp.pick(x - at.left, y - at.top, radius, camera);
+    },
     grab(grip, x, y) {
       holding = true;
-      lamp.grab(grip, x, y, camera);
+      const at = origin();
+      lamp.grab(grip, x - at.left, y - at.top, camera);
       wake();
     },
     drag(x, y, dx, dy, dt) {
-      lamp.drag(x, y, dx, dy, dt, camera);
+      const at = origin();
+      lamp.drag(x - at.left, y - at.top, dx, dy, dt, camera);
       wake();
     },
     release(tap) {
@@ -283,7 +291,8 @@ export function mountView(layers: Layers, onStop: () => void): VerstDebug | null
     state: () => lamp.state(),
     point(what) {
       toScreen(lamp.point(what, p), sc);
-      return { x: sc.x, y: sc.y };
+      const at = origin();
+      return { x: sc.x + at.left, y: sc.y + at.top };
     },
     scale: () => perUnit,
     bounds() {
@@ -301,6 +310,11 @@ export function mountView(layers: Layers, onStop: () => void): VerstDebug | null
           box.bottom = Math.max(box.bottom, sc.y);
         }
       });
+      const at = origin();
+      box.left += at.left;
+      box.right += at.left;
+      box.top += at.top;
+      box.bottom += at.top;
       return box;
     },
     ring: () => lamp.ring(),

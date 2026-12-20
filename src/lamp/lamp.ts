@@ -1,5 +1,5 @@
 // Поведение лампы: состояние, поза, шнур, матрица и рука. Геометрию даёт model.ts, вид света studio.ts.
-// Координаты указателя приходят в пикселях окна; его размер сообщает setViewport.
+// Координаты указателя приходят в пикселях холста; его размер сообщает setViewport.
 import * as THREE from 'three';
 import { LOOK, lightStudio, type LampLight, type Studio } from '../scene/studio';
 import { Chain, LAMP_CHAIN, type Vec3 } from './chain';
@@ -45,7 +45,7 @@ const spring = (value: number, target: number, speed: number, stiffness: number,
   speed + ((target - value) * stiffness - speed * damping) * dt;
 
 /**
- * Точка сцены (меняется на месте) в пикселях окна шириной width и высотой height.
+ * Точка сцены (меняется на месте) в пикселях холста шириной width и высотой height.
  * Возвращает расстояние от камеры вдоль взгляда: у точки за камерой оно отрицательное.
  */
 export function toPixels(point: THREE.Vector3, camera: THREE.Camera, width: number, height: number, out: THREE.Vector2): number {
