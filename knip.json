@@ -1,4 +1,4 @@
 {
-  "entry": ["dev/stand.ts"],
+  "entry": ["dev/stand.ts", "scripts/page.mjs"],
   "ignore": ["spike/**"]
 }
